@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PROJECT</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        .task-form,
+        .task-list {
+            background: white;
+            padding: 20px;
+            padding-right: 43px;
+            border-radius: 10px;
+            margin: 20px auto;
+            width: 90%;
+            max-width: 600px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        input,
+        textarea,
+        select,
+        button {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0 15px 0;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            background: #0084ff;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background: #006cd6;
+        }
+
+        .task-item {
+            background: #fafafa;
+            border-left: 6px solid #0084ff;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 6px;
+        }
+
+        .high {
+            border-color: red;
+        }
+
+        .medium {
+            border-color: orange;
+        }
+
+        .low {
+            border-color: green;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>TASK MANAGMENT SYSTEM</h1>
+
+    <div class="task-form">
+        <h2>Add New Task</h2>
+        <form id="taskForm">
+            <label>Task Title:</label>
+            <input type="text" id="title" required>
+
+            <label>Description:</label>
+            <textarea id="description" rows="3" required></textarea>
+
+            <label>Due Date:</label>
+            <input type="date" id="dueDate" required>
+
+            <label>Priority:</label>
+            <select id="priority" required>
+                <option value="">Select Priority</option>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+            </select>
+
+            <button type="submit">Add Task</button>
+
+            <label>Filter by Priority:</label>
+            <select id="filterPriority" onchange="applyFilters()">
+                <option value="all">All</option>
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+            </select>
+
+            <label>Search Task:</label>
+            <input type="text" id="searchInput" placeholder="Search by title..." onkeyup="applyFilters()">
+
+        </form>
+
+    </div>
+
+    <div class="task-list">
+        <h2>Task List</h2>
+        <div id="tasksContainer">
+        </div>
+    </div>
+
+    // javaScript Code
+
+    <script>
+        let tasks = [];
+        let editId = null;
+
+        window.onload = loadTasks;
+
+        document.getElementById("taskForm").addEventListener("submit", addTask);
+
+        function addTask(event) {
+            event.preventDefault();
+
+            let title = document.getElementById("title").value.trim();
+            let description = document.getElementById("description").value.trim();
+            let dueDate = document.getElementById("dueDate").value;
+            let priority = document.getElementById("priority").value;
+
+            if (title === "" || dueDate === "") {
+                alert("Title and Due Date are required!");
+                return;
+            }
+
+            if (editId) {
+                let index = tasks.findIndex(t => t.id === editId);
+
+                tasks[index].title = title;
+                tasks[index].description = description;
+                tasks[index].dueDate = dueDate;
+                tasks[index].priority = priority;
+
+                editId = null;
+                document.querySelector("button[type='submit']").innerText = "Add Task";
+
+            } else {
+                let task = {
+                    id: Date.now(),
+                    title,
+                    description,
+                    dueDate,
+                    priority
+                };
+
+                tasks.push(task);
+            }
+
+            saveTasks();
+            displayTasks();
+
+            document.getElementById("taskForm").reset();
+        }
+
+        // diaplay Tasks Functionality
+
+        function displayTasks(filteredTasks = tasks) {
+
+            let taskContainer = document.getElementById("tasksContainer");
+            taskContainer.innerHTML = "";
+
+            filteredTasks.forEach((task) => {
+
+                let div = document.createElement("div");
+                div.className = "task-item " + task.priority;
+
+                div.innerHTML = `
+            <h3>${task.title}</h3>
+            <p>${task.description}</p>
+            <p><strong>Due Date:</strong> ${task.dueDate}</p>
+            <p><strong>Priority:</strong> ${task.priority.toUpperCase()}</p>
+
+            <button onclick="editTask(${task.id})">Edit</button>
+            <button onclick="deleteTask(${task.id})" style="background:red; margin-top:8px;">Delete</button>
+        `;
+
+                taskContainer.appendChild(div);
+            });
+        }
+
+        function saveTasks() {
+            localStorage.setItem("tasks", JSON.stringify(tasks));
+        }
+
+        function loadTasks() {
+            let storedTasks = localStorage.getItem("tasks");
+            if (storedTasks) {
+                tasks = JSON.parse(storedTasks);
+                displayTasks();
+            }
+        }
+
+        // Edit Task Functionality
+
+        function editTask(id) {
+            let task = tasks.find(t => t.id === id);
+            editId = id;
+
+            document.getElementById("title").value = task.title;
+            document.getElementById("description").value = task.description;
+            document.getElementById("dueDate").value = task.dueDate;
+            document.getElementById("priority").value = task.priority;
+
+            document.querySelector("button[type='submit']").innerText = "Update Task";
+        }
+
+        // Delete Task Functionality
+
+        function deleteTask(id) {
+            tasks = tasks.filter(t => t.id !== id);
+            saveTasks();
+            applyFilters();;
+        }
+
+        // Filter and Search Functionality
+
+        function applyFilters() {
+            let priority = document.getElementById("filterPriority").value;
+            let searchText = document.getElementById("searchInput").value.toLowerCase();
+
+            let filtered = tasks.filter(task => {
+
+                let matchesPriority = (priority === "all" || task.priority === priority);
+                let matchesSearch = task.title.toLowerCase().includes(searchText);
+
+                return matchesPriority && matchesSearch;
+            });
+
+            displayTasks(filtered);
+        }
+
+    </script>
+
+
+
+</body>
+
+</html>
